@@ -4,19 +4,17 @@
 
 # import all the formulas we need
 
-from hyformulas import *
-
-import os
+import hyformulas as hyf
 from datetime import datetime
 
 
 # Enter bounding box coordinates from OSM here:
 
 # Riverside (Austin, TX)
-latmin = 30.2286     # minimum latitude (south)
-lonmin = -97.7114   # minimum longitude (west)
-latmax = 30.2448     # maximum latitude (north)
-lonmax = -97.7018   # maximum longitude (east)
+latmin = 56.05675     # minimum latitude (south)
+lonmin = -2.76933   # minimum longitude (west)
+latmax = 56.06288     # maximum latitude (north)
+lonmax = -2.72143   # maximum longitude (east)
 
 
 # North Berwick
@@ -72,10 +70,19 @@ draw_all_fairways = False
 
 # passing colors to a dict for the yardage book script
 
-colors = {"fairways":hexToBGR(fairway_color),"tee boxes":hexToBGR(tee_box_color),
-"greens":hexToBGR(green_color),"rough":hexToBGR(rough_color),"trees":hexToBGR(tree_color),
-"water":hexToBGR(water_color),"sand":hexToBGR(sand_color),"text":hexToBGR(text_color),
-"woods":hexToBGR(tree_color),"topo":hexToBGR(topo_color),"green_arrow":hexToBGR(green_arrow_color)}
+colors = {
+    "fairways":    hyf.hexToBGR(fairway_color),
+    "tee boxes":   hyf.hexToBGR(tee_box_color),
+    "greens":      hyf.hexToBGR(green_color),
+    "rough":       hyf.hexToBGR(rough_color),
+    "trees":       hyf.hexToBGR(tree_color),
+    "water":       hyf.hexToBGR(water_color),
+    "sand":        hyf.hexToBGR(sand_color),
+    "text":        hyf.hexToBGR(text_color),
+    "woods":       hyf.hexToBGR(tree_color),
+    "topo":        hyf.hexToBGR(topo_color),
+    "green_arrow": hyf.hexToBGR(green_arrow_color)
+    }
 
 
 # calculate a medium range filter from the short range filter
@@ -139,4 +146,4 @@ green_topo_scale_m = 5.0
 
 if __name__ == "__main__":
     print('start: ', datetime.now().time())
-    book = generateYardageBook(latmin,lonmin,latmax,lonmax,replace_existing,colors,filter_width=hole_width,short_factor=short_filter,med_factor=med_filter,include_trees=include_trees,in_meters=in_meters,include_topo=include_topo,topo_interval=topo_interval,include_topo_labels=include_topo_labels,topo_index_every=topo_index_every,green_topo_interval=green_topo_interval,green_topo_style=green_topo_style,green_topo_scale_m=green_topo_scale_m,draw_all_fairways=draw_all_fairways)
+    book = hyf.generateYardageBook(latmin,lonmin,latmax,lonmax,replace_existing,colors,filter_width=hole_width,short_factor=short_filter,med_factor=med_filter,include_trees=include_trees,in_meters=in_meters,include_topo=include_topo,topo_interval=topo_interval,include_topo_labels=include_topo_labels,topo_index_every=topo_index_every,green_topo_interval=green_topo_interval,green_topo_style=green_topo_style,green_topo_scale_m=green_topo_scale_m,draw_all_fairways=draw_all_fairways)

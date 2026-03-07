@@ -1,9 +1,7 @@
 import overpy
-import numpy as np
 import cv2
-import math
-import statistics
-import imutils
+import math, time, statistics, imutils
+import numpy as np
 from scipy.spatial import distance as dist
 from scipy.interpolate import RegularGridInterpolator
 import os
@@ -46,21 +44,23 @@ def getBoundingBoxLatLon(nodes):
 
 def getOSMGolfWays(bottom_lat, left_lon, top_lat, right_lon, printf=print):
 
-    # create the coordinate string for our request - order is South, West, North, East
     coord_string = str(bottom_lat) + "," + str(left_lon) + "," + str(top_lat) + "," + str(right_lon)
-
     query = "(way['golf'='hole'](" + coord_string + "););out body;>;out skel qt;"
 
-    # try the primary Overpass server first, then fall back to the mirror
-    for url in [None, "https://overpass.kumi.systems/api/interpreter", "https://overpass.openstreetmap.ru/api/interpreter", "https://overpass-api.de/api/interpreter"]:
+    # Cycle through servers in case one is completely down
+    servers = [None, "https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+
+    for attempt in range(3):
+        url = servers[attempt % len(servers)]
         try:
             op = overpy.Overpass() if url is None else overpy.Overpass(url=url)
             return op.query(query)
-        except (overpy.exception.OverPyException, overpy.exception.OverpassGatewayTimeout):
-            continue
-
-    printf("An error occurred. Check whether your coordinates are correct, or try running this tool later.")
-    return None
+        except Exception as e:
+            if attempt < 2:
+                time.sleep(1) # Wait 1 second before retrying
+            else:
+                printf("OpenStreetMap servers are too busy or dropping connections. Try running this tool later.")
+                return None
 
     
     
@@ -68,24 +68,22 @@ def getOSMGolfWays(bottom_lat, left_lon, top_lat, right_lon, printf=print):
 
 def getOSMGolfData(bottom_lat, left_lon, top_lat, right_lon, printf=print):
 
-    # create the coordinate string for our request - order is South, West, North, East
     coord_string = str(bottom_lat) + "," + str(left_lon) + "," + str(top_lat) + "," + str(right_lon)
-
-    # use the coordinate string to pull the data through Overpass
-    # we want all golf ways, with some additions for woods, trees, water hazards, riverbanks, and coastlines
     query = "(way['golf'](" + coord_string + ");way['natural'='wood'](" + coord_string + ");node['natural'='tree'](" + coord_string + ");way['landuse'='forest'](" + coord_string + ");way['natural'='water'](" + coord_string + ");way['waterway'='riverbank'](" + coord_string + ");way['natural'='coastline'](" + coord_string + ");relation['golf'='fairway'](" + coord_string + "););out body;>;out skel qt;"
 
-    # try the primary Overpass server first, then fall back to mirrors
-    for url in [None, "https://overpass.kumi.systems/api/interpreter", "https://overpass.openstreetmap.ru/api/interpreter", "https://overpass-api.de/api/interpreter"]:
+    servers = [None, "https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+
+    for attempt in range(3):
+        url = servers[attempt % len(servers)]
         try:
             op = overpy.Overpass() if url is None else overpy.Overpass(url=url)
             return op.query(query)
-        except (overpy.exception.OverPyException, overpy.exception.OverpassGatewayTimeout):
-            continue
-
-    printf("OpenStreetMap servers are too busy right now.  Try running this tool later.")
-    return None
-
+        except Exception as e:
+            if attempt < 2:
+                time.sleep(1) # Wait 1 second before retrying
+            else:
+                printf("OpenStreetMap servers are too busy right now.  Try running this tool later.")
+                return None
 
 # calculate length of a degree of latitude at a given location
 

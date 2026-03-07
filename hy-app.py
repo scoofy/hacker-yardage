@@ -1,4 +1,4 @@
-from hyformulas import *
+import hyformulas as hyf
 
 import tkinter as tk
 import webbrowser
@@ -53,24 +53,34 @@ def run_program():
 		latmin = float(ent_minlat.get())
 		lonmax = float(ent_maxlon.get())
 
+		# Validate coordinate ranges and bounding box logic
+		if not (-90 <= latmin < latmax <= 90):
+			tk.messagebox.showerror(title="Error", message="Latitude must be between -90 and 90. North must be greater than South.")
+			return False
+		if not (-180 <= lonmin < lonmax <= 180):
+			tk.messagebox.showerror(title="Error", message="Longitude must be between -180 and 180. East must be greater than West.")
+			return False
+
 	except ValueError:
-		tk.messagebox.showerror(title="Error",message="Please make sure all coordinates are formatted properly.")
+		tk.messagebox.showerror(title="Error",message="Please make sure all coordinates are formatted properly as numbers.")
 		return False
 
 
 	try:
 
-		colors = {"fairways":hexToBGR(color_entries["Fairways"].get()),
-			"tee boxes":hexToBGR(color_entries["Tee Boxes"].get()),
-			"greens":hexToBGR(color_entries["Greens"].get()),
-			"rough":hexToBGR(color_entries["Background"].get()),
-			"trees":hexToBGR(color_entries["Trees"].get()),
-			"water":hexToBGR(color_entries["Water"].get()),
-			"sand":hexToBGR(color_entries["Sand"].get()),
-			"text":hexToBGR(color_entries["Text & Labels"].get()),
-			"woods":hexToBGR(color_entries["Trees"].get()),
-			"topo":hexToBGR(ent_contour_color.get()),
-			"green_arrow":hexToBGR(ent_green_arrow_color.get())}
+		colors = {
+			"fairways":	 	hyf.hexToBGR(color_entries["Fairways"].get()),
+			"tee boxes": 	hyf.hexToBGR(color_entries["Tee Boxes"].get()),
+			"greens": 		hyf.hexToBGR(color_entries["Greens"].get()),
+			"rough": 		hyf.hexToBGR(color_entries["Background"].get()),
+			"trees": 		hyf.hexToBGR(color_entries["Trees"].get()),
+			"water": 		hyf.hexToBGR(color_entries["Water"].get()),
+			"sand": 		hyf.hexToBGR(color_entries["Sand"].get()),
+			"text": 		hyf.hexToBGR(color_entries["Text & Labels"].get()),
+			"woods": 		hyf.hexToBGR(color_entries["Trees"].get()),
+			"topo": 		hyf.hexToBGR(ent_contour_color.get()),
+			"green_arrow": 	hyf.hexToBGR(ent_green_arrow_color.get())
+			}
 
 	except ValueError:
 		tk.messagebox.showerror(title="Error",message="Please make sure all colors are properly entered in hex format.")
@@ -129,10 +139,11 @@ def run_program():
 
 	loading = loadingWindow()
 	error = [None]
+	success = [False]
 
 	def generate():
 		try:
-			generateYardageBook(latmin,lonmin,latmax,lonmax,replace_existing,colors,filter_width=hole_width,short_factor=small_scale,med_factor=med_scale,include_trees=include_trees,in_meters=in_meters,include_topo=include_topo,topo_interval=topo_interval,include_topo_labels=include_topo_labels,topo_index_every=topo_index_every,green_topo_interval=green_topo_interval,green_topo_style=green_topo_style,green_topo_scale_m=green_topo_scale_m)
+			success[0] = hfy.generateYardageBook(latmin,lonmin,latmax,lonmax,replace_existing,colors,filter_width=hole_width,short_factor=small_scale,med_factor=med_scale,include_trees=include_trees,in_meters=in_meters,include_topo=include_topo,topo_interval=topo_interval,include_topo_labels=include_topo_labels,topo_index_every=topo_index_every,green_topo_interval=green_topo_interval,green_topo_style=green_topo_style,green_topo_scale_m=green_topo_scale_m)
 		except Exception as e:
 			error[0] = e
 
@@ -144,14 +155,13 @@ def run_program():
 			root.after(200, check)
 		else:
 			loading.destroy()
-			if error[0] is not None:
-				mb.showerror(title="Error",message="Error: unable to look up coordinates in OSM. Please make sure all coordinates are formatted properly.")
+			if error[0] is not None or not success[0]:
+				mb.showerror(title="Error",message="Error generating yardage book. The servers might be busy, or the coordinates are invalid.")
 			else:
 				folderpath = os.path.dirname(os.path.abspath(__file__))
 				webbrowser.open('file:///' + folderpath + "/output")
 
 	root.after(200, check)
-
 
 btn_confirm = tk.Button(text="Generate Yardages",master=frm_button, command=run_program, width=20)
 btn_confirm.pack()
