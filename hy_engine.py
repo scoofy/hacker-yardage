@@ -201,6 +201,9 @@ class Course:
         # Calculate geographic scaling
         self.lat_deg_dist, self.lon_deg_dist = self._calculate_degree_distances()
 
+    def set_options(options_dict):
+        for key, value in
+
     def _calculate_degree_distances(self):
         """Calculates yards per degree of lat/lon based on course latitude."""
         avg_lat = statistics.mean([self.bbox["latmin"], self.bbox["latmax"]])

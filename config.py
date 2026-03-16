@@ -1,4 +1,7 @@
-import hy_script as script
+import hy_script as hys
+
+COURSE_SETTINGS = hys.course_settings
+COLORS = COURSE_SETTINGS['colors']
 
 # Cycle through servers in case one is completely down
 SERVERS = [None, "https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]

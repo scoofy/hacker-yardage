@@ -120,16 +120,27 @@ class Hole:
         self.way_nodes = way.get_nodes(resolve_missing=True)
         self.south, self.west, self.north, self.east = self.getHoleBoundingBox()
         self.img, self.x_dim, self.y_dim, self.ypp = utils.generateBlankHoleImage()
-        self.hole_result = self.getOSMGolfData()
+
+        ''' "hole_result" is now "hole_OSM_data" '''
+        self.hole_OSM_data = self.getOSMGolfData()
 
         # convert the hole waypoints to an array for rotation
         self.way_node_array = utils.translateNodestoNP(self.way_nodes, self.SWNE_tuple(), self.xy_dim())
         self.angle = utils.getRotateAngle(self.way_node_array)
 
-        self.green = Green(raw_way, self, color)
+
+        # features:
+        self.green = Green(raw_way, self, config.COLORS['greens'])
 
         self.green_center = self.way_nodes[-1]
         self.green_south, self.green_west, self.green_north, self.green_east = None, None, None, None
+
+        self.sand_traps = []
+        self.tee_boxes = []
+        self.fairways = []
+        self.water_hazards = []
+        self.woods = []
+        self.trees = []
 
 
     def SWNE_tuple():
@@ -211,7 +222,7 @@ class Hole:
         # (we have to do this because sometimes the green from another hole might be close enough
         # to the fairway to show up in our data pull)
         green_found = False
-        for way in self.hole_result.ways:
+        for way in self.hole_OSM_data.ways:
             if way.tags.get("golf", None) == "green":
                 # print('Identifying green center: ', datetime.now().time())
                 self.green_nodes = way.get_nodes(resolve_missing=True)
@@ -228,36 +239,112 @@ class Hole:
     def green_SWNE():
         return self.green_south, self.green_west, self.green_north, self.green_east
 
+
+    def categorizeWays():
+        ''' # take the data dump for a given hole and categorize all the data by feature type for drawing
+        '''
+
+
+
+
+
+        # print('Categorizing ways for hole: ', datetime.now().time())
+
+        for way in self.hole_OSM_data.ways:
+
+            # see how each object was tagged in OSM (and do a little extra categorizing for
+            # water hazards and woods)
+
+            golf_type = way.tags.get("golf")
+            natural_type = way.tags.get("natural")
+
+            if natural_type == "water":
+                golf_type = "water_hazard"
+
+            if way.tags.get("waterway") == "riverbank":
+                golf_type = "water_hazard"
+
+            if natural_type == "wood" or way.tags.get("landuse", None) == "forest":
+                golf_type = "woods"
+
+
+            # find what kind of feature we have and add its numpy array to the appropriate list
+
+            if golf_type == "bunker":
+                # node_list = list(way.get_nodes(resolve_missing=True))
+                # print(node_list)
+                bunker = Bunker(way, self, config.COLORS['sand'])
+                sand_traps.append(bunker)
+
+            elif golf_type == "tee":
+                # node_list = list(way.get_nodes(resolve_missing=True))
+                # print(node_list)
+                tee = TeeBox(way, self, config.COLORS['tee'])
+                tee_boxes.append(tee)
+
+            elif golf_type == "water_hazard" or golf_type == "lateral_water_hazard":
+                # node_list = list(way.get_nodes(resolve_missing=True))
+                # print(node_list)
+                water = Water(way, self, config.COLORS['water'])
+                water_hazards.append(water)
+
+            elif golf_type == "fairway":
+                # node_list = list(way.get_nodes(resolve_missing=True))
+                # print(node_list)
+                fairway = Fairway(way, self, config.COLORS['fairway'])
+                fairways.append(fairway)
+                # print("fairway found")
+
+            elif golf_type == "woods":
+                woodland = Woodland(way, self, config.COLORS['woods'])
+                woods.append(woods)
+
+            else:
+                continue
+
+
+        # some fairways are mapped as relations
+        for relation in hole_OSM_data.relations:
+            if relation.tags.get("golf", None) == "fairway":
+                # the relation is a list of ways, so we need to get the nodes for the outer way
+                # print(relation.members)
+                for relation_way in relation.members:
+                    # print(relation_way)
+                    if relation_way.role == "outer":
+                        way_id = int(relation_way.ref)
+                        way = hole_OSM_data.get_way(way_id, resolve_missing=True)
+                        fairway = Fairway(way, self, config.COLORS['fairway'])
+                        fairways.append(fairway)
+                        # print("fairway found")
+
+        # the only feature we care about that would show up as a node would be a tree
+
+        for node in hole_OSM_data.nodes:
+            if node.tags.get("natural", None) == "tree":
+                way = [node]
+                tree = Tree(way, self, config.COLORS['tree'])
+                trees.append(tree)
+
+        # add any ocean/sea polygons derived from coastline ways
+        water_hazards.extend(coastlineToPolygons(hole_OSM_data, hole_minlat, hole_minlon, hole_maxlat, hole_maxlon, x_dim, y_dim))
+
+        # give back a list of the numpy arrays for each feature type
+
+        return sand_traps, tee_boxes, fairways, water_hazards, woods, trees
+
+
+
 class Feature:
     """Base class representing a physical geographic polygon on the course."""
-    def __init__(self, raw_way, hole, color):
+    def __init__(self, way, hole, color):
         self.hole = hole
         self.color = color
-        self.raw_way = raw_way
+        self.way = way
         self.nodes = None
         self.rotated_nodes = None
 
         # Automatically translate geographic coords to pixel coords on init
-        self._translate_to_numpy()
-
-    def _translate_to_numpy(self):
-        """Converts OSM lat/lon nodes into an unrotated 2D numpy array based on the hole bounding box."""
-        try:
-            node_list = self.raw_way.nodes
-        except overpy.exception.DataIncomplete:
-            node_list = self.raw_way.get_nodes(resolve_missing=True)
-
-        nds = []
-        for node in node_list:
-            # References the parent Hole object for dimensions
-            yfactor = ((float(node.lat) - self.hole.south) / (self.hole.north - self.hole.south)) * self.hole.y_dim
-            xfactor = ((float(node.lon) - self.hole.west) / (self.hole.east - self.hole.west)) * self.hole.x_dim
-            nds.append((int(xfactor), int(yfactor)))
-
-        nds = np.array(nds)
-        # Flip x and y for OpenCV
-        nds[:, [0, 1]] = nds[:, [1, 0]]
-        self.nodes = nds
+        self.nodes = utils.translateNodestoNP(self.way.nodes, self.hole.SWNE_tuple(), self.hole.xy_dim())
 
     def apply_rotation(self, angle, center_point):
         """Rotates the feature's numpy array."""
@@ -283,12 +370,13 @@ class Fairway(Feature):
     pass
 class Bunker(Feature):
     pass
-class WaterHazard(Feature):
+class Water(Feature):
     pass
 class Green(Feature):
     pass
-
 class TeeBox(Feature):
+    pass
+class Woodland(Feature):
     pass
 
 class Tree(Feature):

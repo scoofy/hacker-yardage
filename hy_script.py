@@ -68,11 +68,11 @@ draw_all_fairways = False
 # passing colors to a dict for the yardage book script
 
 color_hexs_dict = {
-    "fairways":    fairway_color,
-    "tee boxes":   tee_box_color,
-    "greens":      green_color,
+    "fairway":    fairway_color,
+    "tee":   tee_box_color,
+    "green":      green_color,
     "rough":       rough_color,
-    "trees":       tree_color,
+    "tree":       tree_color,
     "water":       water_color,
     "sand":        sand_color,
     "text":        text_color,
@@ -140,7 +140,7 @@ green_topo_style = 'both'
 green_topo_scale_m = 5.0
 
 
-yb_dict = {
+course_settings = {
     'name': name,
     'latmin': latmin,
     'lonmin': lonmin,
@@ -165,4 +165,4 @@ yb_dict = {
 # generate the yardage book
 if __name__ == "__main__":
     print('start: ', datetime.now().time())
-    book = hyf.generateYardageBook(yb_dict)
+    book = hyf.generateYardageBook(course_settings)
