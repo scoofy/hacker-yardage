@@ -6,23 +6,11 @@ from scipy.spatial import distance as dist
 from scipy.interpolate import RegularGridInterpolator
 import os
 from datetime import datetime
-
-# convert hex to bgr format for numpy
-
-def hexToBGR(hex):
-    if hex[0] == "#":
-        hex = hex[1:]
-
-    r = int(hex[0:2], 16)
-    g = int(hex[2:4], 16)
-    b = int(hex[4:6], 16)
-
-    return (b,g,r)
+import config
 
 
-
+'''
 # given a list of coordinates, calculate the min and max longitude and latitude
-
 def getBoundingBoxLatLon(nodes):
 
     minlat = 100
@@ -37,93 +25,55 @@ def getBoundingBoxLatLon(nodes):
         maxlon = float(max(maxlon, node.lon))
 
     return minlat, minlon, maxlat, maxlon
+'''
 
-
-
+'''
 # function to get the golf holes contained within a given bounding box
-
 def getOSMGolfWays(bottom_lat, left_lon, top_lat, right_lon, printf=print):
 
     coord_string = str(bottom_lat) + "," + str(left_lon) + "," + str(top_lat) + "," + str(right_lon)
     query = "(way['golf'='hole'](" + coord_string + "););out body;>;out skel qt;"
 
     # Cycle through servers in case one is completely down
-    servers = [None, "https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+    #servers = [None, "https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
 
     for attempt in range(3):
-        url = servers[attempt % len(servers)]
-        try:
-            op = overpy.Overpass() if url is None else overpy.Overpass(url=url)
-            return op.query(query)
-        except Exception as e:
-            if attempt < 2:
-                time.sleep(1) # Wait 1 second before retrying
-            else:
-                printf("OpenStreetMap servers are too busy or dropping connections. Try running this tool later.")
-                return None
-
+        for url in config.SERVERS:
+            try:
+                op = overpy.Overpass() if url is None else overpy.Overpass(url=url)
+                return op.query(query)
+            except Exception as e:
+                if attempt < 2:
+                    time.sleep(1) # Wait 1 second before retrying
+                else:
+                    printf("OpenStreetMap servers are too busy or dropping connections. Try running this tool later.")
+                    return None
+'''
     
-    
+'''
 # function to get all golf data contained within a given bounding box (e.g. fairways, greens, sand traps, etc)
-
 def getOSMGolfData(bottom_lat, left_lon, top_lat, right_lon, printf=print):
 
     coord_string = str(bottom_lat) + "," + str(left_lon) + "," + str(top_lat) + "," + str(right_lon)
     query = "(way['golf'](" + coord_string + ");way['natural'='wood'](" + coord_string + ");node['natural'='tree'](" + coord_string + ");way['landuse'='forest'](" + coord_string + ");way['natural'='water'](" + coord_string + ");way['waterway'='riverbank'](" + coord_string + ");way['natural'='coastline'](" + coord_string + ");relation['golf'='fairway'](" + coord_string + "););out body;>;out skel qt;"
 
-    servers = [None, "https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+    #servers = [None, "https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
 
     for attempt in range(3):
-        url = servers[attempt % len(servers)]
-        try:
-            op = overpy.Overpass() if url is None else overpy.Overpass(url=url)
-            return op.query(query)
-        except Exception as e:
-            if attempt < 2:
-                time.sleep(1) # Wait 1 second before retrying
-            else:
-                printf("OpenStreetMap servers are too busy right now.  Try running this tool later.")
-                return None
+        for url in config.SERVERS:
+            try:
+                op = overpy.Overpass() if url is None else overpy.Overpass(url=url)
+                return op.query(query)
+            except Exception as e:
+                if attempt < 2:
+                    time.sleep(1) # Wait 1 second before retrying
+                else:
+                    printf(e)
+                    printf("OpenStreetMap servers are too busy right now.  Try running this tool later.")
+                    return None
+'''
 
-# calculate length of a degree of latitude at a given location
-
-def getLatDegreeDistance(bottom_lat, top_lat):
-
-    # this is the approximate distance of a degree of latitude at the equator in yards
-    lat_degree_distance_equator = 120925.62
-
-    # a degree of latitude gets approximately 13.56 yards longer per degree you go north
-    lat_yds_per_degree = 13.56
-
-    # find the average latitude of our course
-    average_lat = statistics.mean([bottom_lat, top_lat])
-
-    # calculate length of a degree of latitude is at this average latitude
-    lat_degree_distance_yds = lat_degree_distance_equator + (abs(average_lat) * lat_yds_per_degree)
-
-    return lat_degree_distance_yds
-
-
-# calculate length of a degree of longitude at a given location
-
-def getLonDegreeDistance(bottom_lat, top_lat): # length of longitude depends on latitude because the Earth is a sphere!
-
-    # this is the approximate distance of a degree of longitude at the equator in yards
-    lon_degree_distance_equator_yds = 69.172 * 5280 / 3
-
-    # find the average latitude of our course
-    average_lat = statistics.mean([bottom_lat, top_lat])
-
-    # do some fancy trig to calculate how far a degree of longitude is at this average latitude
-    radian_avg_lat = average_lat * (math.pi/180)
-
-    lon_distance_multiplier = math.cos(radian_avg_lat)
-
-    lon_degree_distance_yds = lon_degree_distance_equator_yds * lon_distance_multiplier
-
-    return lon_degree_distance_yds
-
-
+'''
 # given the points of a golf hole on OSM, define a bounding box for that hole
 
 def getHoleBoundingBox(way, lat_degree_distance, lon_degree_distance):
@@ -148,7 +98,7 @@ def getHoleBoundingBox(way, lat_degree_distance, lon_degree_distance):
     highest_lon = highest_lon + extra_lon_distance
 
     return lowest_lat, lowest_lon, highest_lat, highest_lon, hole_way_nodes
-
+'''
 
 # create a blank image of the appropriate size to use in drawing the hole
 
@@ -198,7 +148,7 @@ def getHoleOSMData(way, lat_degree_distance, lon_degree_distance):
 
     return hole_way_nodes, hole_result, hole_minlat, hole_minlon, hole_maxlat, hole_maxlon
 
-
+'''
 # given a list of coordinates that define a golf hole in OSM, find the green
 
 def identifyGreen(hole_way_nodes, hole_result):
@@ -236,7 +186,7 @@ def identifyGreen(hole_way_nodes, hole_result):
     if green_found == False:
         print("Error: green could not be found")
         return None
-
+'''
 
 # convert an OSM way to a numpy array we can use for image processing
 
@@ -296,14 +246,12 @@ def translateNodestoNP(nodes, hole_minlat, hole_minlon, hole_maxlat, hole_maxlon
 
 
         # we need to round to integers for image processing
+        col = round(xfactor)
+        row = round(yfactor)
 
-        column = int(xfactor)
-        row = int(yfactor)
-
-        nds.append((column, row))
+        nds.append((col, row))
 
     # the script uses points and not image pixels, so flip the x and y
-
     nds = np.array(nds)
     nds[:,[0, 1]] = nds[:,[1, 0]]
 
@@ -2128,7 +2076,7 @@ def getElevationData(latmin, lonmin, latmax, lonmax, resolution=1):
         print(f"Elevation data unavailable (topography lines will be skipped): {e}")
         return None
 
-
+'''
 # resample a py3dep DEM (xarray DataArray in EPSG:4326) onto our image pixel grid
 # returns a (x_dim, y_dim) float32 numpy array where elev_img[r, c] = elevation in meters
 # image row r maps to longitude, column c maps to latitude (matching translateWaytoNP convention)
@@ -2181,7 +2129,7 @@ def demToElevationImage(dem, hole_minlat, hole_minlon, hole_maxlat, hole_maxlon,
     elev_img = elev_flat.reshape(x_dim, y_dim).astype(np.float32)
 
     return elev_img
-
+'''
 
 # given an elevation image (x_dim, y_dim float32 array), generate contour line arrays
 # at the given interval (in meters). returns a list of (N, 2) float arrays, each
@@ -2239,7 +2187,7 @@ def drawContourLines(image, contour_list, color, thickness=2, alpha=0.5):
         cv2.polylines(overlay, [pts], isClosed=False, color=color, thickness=thickness)
     cv2.addWeighted(overlay, alpha, image, 1 - alpha, 0, image)
 
-
+'''
 # for each contour, compute tick positions (every tick_spacing points along the line) and
 # uphill unit vectors by sampling the elevation image perpendicular to the contour.
 # elev_img is (x_dim, y_dim) with elev_img[row, col] = elevation.
@@ -2284,7 +2232,7 @@ def getContourTicks(contour_arrays, elev_img, tick_spacing=50):
     if not all_positions:
         return np.zeros((0, 2), dtype=float), np.zeros((0, 2), dtype=float)
     return np.array(all_positions, dtype=float), np.array(all_directions, dtype=float)
-
+'''
 
 # rotate tick positions (about image center) and direction vectors (pure rotation, no translation)
 
@@ -2531,7 +2479,28 @@ def drawIndexContours(image, index_contour_list, color, text_size):
         labeled_positions.append((x, y))
 
 
-def generateYardageBook(latmin,lonmin,latmax,lonmax,replace_existing,colors,filter_width=50,short_factor=1,med_factor=1,include_trees=True,in_meters=False,include_topo=False,topo_interval=2.0,include_topo_labels=True,topo_index_every=5,green_topo_interval=0.5,green_topo_style='gradient',green_topo_scale_m=5.0,draw_all_fairways=False):
+def generateYardageBook(yb_dict):
+    latmin =                yb_dict.get('latmin')
+    lonmin =                yb_dict.get('lonmin')
+    latmax =                yb_dict.get('latmax')
+    lonmax =                yb_dict.get('lonmax')
+    replace_existing =      yb_dict.get('replace_existing')
+    colors =                yb_dict.get('colors')
+    filter_width =          yb_dict.get('filter_width', 50)
+    short_factor =          yb_dict.get('short_factor', 1)
+    med_factor =            yb_dict.get('med_factor', 1)
+    include_trees =         yb_dict.get('include_trees', True)
+    in_meters =             yb_dict.get('in_meters', False)
+    include_topo =          yb_dict.get('include_topo', False)
+    topo_interval =         yb_dict.get('topo_interval', 2.0)
+    include_topo_labels =   yb_dict.get('include_topo_labels', True)
+    topo_index_every =      yb_dict.get('topo_index_every', 5)
+    green_topo_interval =   yb_dict.get('green_topo_interval', 0.5)
+    green_topo_style =      yb_dict.get('green_topo_style', 'gradient')
+    green_topo_scale_m =    yb_dict.get('green_topo_scale_m', 5.0)
+    draw_all_fairways =     yb_dict.get('draw_all_fairways', False)
+
+    assert all(latmin, lonmin, latmax, lonmax, replace_existing, colors)
 
     # print('Getting core distances: ', datetime.now().time())
     
@@ -2598,10 +2567,11 @@ def generateYardageBook(latmin,lonmin,latmax,lonmax,replace_existing,colors,filt
             print("Error: Hole par missing: skipping hole")
             continue
 
-
+        '''
         # check if we are going to overwrite an existing image
 
         file_name = "hole_" + str(hole_num) + ".png"
+        '''
 
         if not replace_existing and file_name in file_list:
             print("Output file exists: skipping hole")

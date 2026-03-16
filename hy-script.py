@@ -1,16 +1,12 @@
 # hacker yardage
 # see readme.md for instructions on how to map a course in OpenStreetMap
-
-
-# import all the formulas we need
-
 import hyformulas as hyf
 from datetime import datetime
-
 
 # Enter bounding box coordinates from OSM here:
 
 # Riverside (Austin, TX)
+name = 'Riverside'
 latmin = 56.05675     # minimum latitude (south)
 lonmin = -2.76933   # minimum longitude (west)
 latmax = 56.06288     # maximum latitude (north)
@@ -18,6 +14,7 @@ lonmax = -2.72143   # maximum longitude (east)
 
 
 # North Berwick
+# name = 'North Berwick'
 # latmin = 56.05651    # minimum latitude (south)
 # lonmin = -2.77036   # minimum longitude (west)
 # latmax = 56.06375    # maximum latitude (north)
@@ -32,15 +29,15 @@ replace_existing = False
 
 # colors for each feature can be customized here
 
-fairway_color = '#34E884'
-tee_box_color = '#34E884'
-green_color = '#5AFCA3'
-rough_color = '#18BB3E' # this is the overall background color
-tree_color = '#178200'
-water_color = '#15BCF1'
-sand_color = '#FFD435'
-text_color = '#000000'
-topo_color = '#8B5E3C' 
+fairway_color     = '#34E884'
+tee_box_color     = '#34E884'
+green_color       = '#5AFCA3'
+rough_color       = '#18BB3E' # this is the overall background color
+tree_color        = '#178200'
+water_color       = '#15BCF1'
+sand_color        = '#FFD435'
+text_color        = '#000000'
+topo_color        = '#8B5E3C'
 green_arrow_color = '#000000'  # black arrows on green close-ups
 
 
@@ -70,19 +67,20 @@ draw_all_fairways = False
 
 # passing colors to a dict for the yardage book script
 
-colors = {
-    "fairways":    hyf.hexToBGR(fairway_color),
-    "tee boxes":   hyf.hexToBGR(tee_box_color),
-    "greens":      hyf.hexToBGR(green_color),
-    "rough":       hyf.hexToBGR(rough_color),
-    "trees":       hyf.hexToBGR(tree_color),
-    "water":       hyf.hexToBGR(water_color),
-    "sand":        hyf.hexToBGR(sand_color),
-    "text":        hyf.hexToBGR(text_color),
-    "woods":       hyf.hexToBGR(tree_color),
-    "topo":        hyf.hexToBGR(topo_color),
-    "green_arrow": hyf.hexToBGR(green_arrow_color)
+color_hexs_dict = {
+    "fairways":    fairway_color,
+    "tee boxes":   tee_box_color,
+    "greens":      green_color,
+    "rough":       rough_color,
+    "trees":       tree_color,
+    "water":       water_color,
+    "sand":        sand_color,
+    "text":        text_color,
+    "woods":       tree_color,
+    "topo":        topo_color,
+    "green_arrow": green_arrow_color,
     }
+colors = {key, hyf.hexToBGR(value) for key, value in color_hexs_dict.items()}
 
 
 # calculate a medium range filter from the short range filter
@@ -142,8 +140,29 @@ green_topo_style = 'both'
 green_topo_scale_m = 5.0
 
 
+yb_dict = {
+    'name': name,
+    'latmin': latmin,
+    'lonmin': lonmin,
+    'latmax': latmax,
+    'lonmax': lonmax,
+    'replace_existing': replace_existing,
+    'colors': colors,
+    'filter_width': filter_width,
+    'short_factor': short_factor,
+    'med_factor': med_factor,
+    'include_trees': include_trees,
+    'in_meters': in_meters,
+    'include_topo': include_topo,
+    'topo_interval': topo_interval,
+    'include_topo_labels': include_topo_labels,
+    'topo_index_every': topo_index_every,
+    'green_topo_interval': green_topo_interval,
+    'green_topo_style': green_topo_style,
+    'green_topo_scale_m': green_topo_scale_m,
+    'draw_all_fairways': draw_all_fairways,
+    }
 # generate the yardage book
-
 if __name__ == "__main__":
     print('start: ', datetime.now().time())
-    book = hyf.generateYardageBook(latmin,lonmin,latmax,lonmax,replace_existing,colors,filter_width=hole_width,short_factor=short_filter,med_factor=med_filter,include_trees=include_trees,in_meters=in_meters,include_topo=include_topo,topo_interval=topo_interval,include_topo_labels=include_topo_labels,topo_index_every=topo_index_every,green_topo_interval=green_topo_interval,green_topo_style=green_topo_style,green_topo_scale_m=green_topo_scale_m,draw_all_fairways=draw_all_fairways)
+    book = hyf.generateYardageBook(yb_dict)
