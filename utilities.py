@@ -135,3 +135,17 @@ def getRotateAngle(hole_way_nodes):
     # print("Angle to be rotated is:", angle)
 
     return angle
+
+
+def rotateArrayList(image, array_list, angle):
+    ''' # given a list of arrays for a certain hole, rotate each of them by a given angle '''
+
+    new_list = []
+
+    for array in array_list:
+        rotated_array = rotateArray(image, array, angle)
+        new_list.append(rotated_array)
+
+    return new_list
+
+

@@ -258,6 +258,7 @@ def translateNodestoNP(nodes, hole_minlat, hole_minlon, hole_maxlat, hole_maxlon
     return nds
 
 
+'''
 # take the data dump for a given hole and categorize all the data by feature type for drawing
 
 def categorizeWays(hole_result, hole_minlat, hole_minlon, hole_maxlat, hole_maxlon, x_dim, y_dim):
@@ -356,8 +357,8 @@ def categorizeWays(hole_result, hole_minlat, hole_minlon, hole_maxlat, hole_maxl
     # give back a list of the numpy arrays for each feature type
 
     return sand_traps, tee_boxes, fairways, water_hazards, woods, trees
-
-
+'''
+'''
 # chain OSM coastline ways into ordered lat/lon paths by matching endpoint node IDs
 
 def _chainCoastlineWays(coastline_ways):
@@ -395,8 +396,8 @@ def _chainCoastlineWays(coastline_ways):
         chains.append(chain)
 
     return chains
-
-
+'''
+'''
 # clip a lat/lon segment to a bounding box using Liang-Barsky; returns clipped endpoints or None
 
 def _clipSegmentToBBox(p1, p2, minlat, minlon, maxlat, maxlon):
@@ -420,8 +421,8 @@ def _clipSegmentToBBox(p1, p2, minlat, minlon, maxlat, maxlon):
         return None
 
     return (lat1 + t0 * dlat, lon1 + t0 * dlon), (lat1 + t1 * dlat, lon1 + t1 * dlon)
-
-
+'''
+'''
 # return the clockwise position (0-4) of a lat/lon point on the bbox boundary
 # 0 = NE corner, 0-1 = east edge going south, 1 = SE, 1-2 = south edge going west,
 # 2 = SW, 2-3 = west edge going north, 3 = NW, 3-4 = north edge going east
@@ -446,8 +447,8 @@ def _clockwisePos(lat, lon, minlat, minlon, maxlat, maxlon):
         return 2 + (lat - minlat) / lat_r      # 2 .. 3
     else:
         return 3 + (lon - minlon) / lon_r      # 3 .. 4
-
-
+'''
+'''
 # given two clockwise positions on the bbox boundary, return the bbox corner lat/lon points
 # that fall between pos_end and pos_start going clockwise (i.e., increasing pos mod 4)
 
@@ -473,8 +474,8 @@ def _cornersClockwiseBetween(pos_end, pos_start, minlat, minlon, maxlat, maxlon)
 
     result.sort(key=lambda x: x[0])
     return [r[1] for r in result]
-
-
+'''
+'''
 # convert natural=coastline ways in the OSM result into filled ocean polygon arrays.
 # OSM coastline convention: land is to the LEFT of way direction, ocean to the RIGHT.
 # open chains are closed by tracing the bbox boundary clockwise (which stays on the ocean/right side).
@@ -542,7 +543,7 @@ def coastlineToPolygons(hole_result, hole_minlat, hole_minlon, hole_maxlat, hole
             polygons.append(np.array(pixel_pts))
 
     return polygons
-
+'''
 
 # given a numpy array and an image, fill in the array as a polygon on the image (in a given color)
 # also draw an outline if it is specified

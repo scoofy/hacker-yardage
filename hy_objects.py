@@ -1,3 +1,5 @@
+import hyformulas_2 as hyf
+
 #local libraries
 import topo, osm
 import utilities as utils
@@ -121,13 +123,19 @@ class Hole:
         self.south, self.west, self.north, self.east = self.getHoleBoundingBox()
         self.img, self.x_dim, self.y_dim, self.ypp = utils.generateBlankHoleImage()
 
+
+
         ''' "hole_result" is now "hole_OSM_data" '''
         self.hole_OSM_data = self.getOSMGolfData()
 
         # convert the hole waypoints to an array for rotation
         self.way_node_array = utils.translateNodestoNP(self.way_nodes, self.SWNE_tuple(), self.xy_dim())
         self.angle = utils.getRotateAngle(self.way_node_array)
+        self.rotated_way_node_array = rotateHoleArray()
 
+        if self.course.include_topo:
+            self.raw_contours, self.raw_tick_positions, self.raw_tick_directions, self.USGS_elev_img, self.USGS_dem = self.load_topograpy()
+            self.rotated_tick_positions, self.rotated_tick_directions = self.rotateTickData()
 
         # features:
         self.green = Green(raw_way, self, config.COLORS['greens'])
@@ -209,7 +217,27 @@ class Hole:
 
     def load_topograpy():
         # download elevation data and generate contour arrays (if enabled)
-        self.raw_contours, self.raw_tick_positions, self.raw_tick_directions, self.USGS_elev_img, self.USGS_dem = topo.get_USGS_topography(self.SWNE_tuple(), self.xy_dim(), self.course.topo_interval, self.course.include_topo_labels):
+        raw_contours, raw_tick_positions, raw_tick_directions, USGS_elev_img, USGS_dem = topo.get_USGS_topography(self.SWNE_tuple(), self.xy_dim(), self.course.topo_interval, self.course.include_topo_labels):
+        return raw_contours, raw_tick_positions, raw_tick_directions, USGS_elev_img, USGS_dem
+
+    def rotateTickData(image, positions, directions, angle):
+        ''' # rotate tick positions (about image center) and direction vectors (pure rotation, no translation)
+        '''
+        image = self.img
+        positions = self.raw_tick_positions
+        directions = self.raw_tick_directions
+        angle = self.angle
+
+        if len(positions) == 0:
+            return positions, directions
+        theta = np.radians(-angle)
+        (height, width) = image.shape[:2]
+        center = np.array([width // 2, height // 2], dtype=float)
+        R = np.array([[math.cos(theta), math.sin(theta)],
+                      [-math.sin(theta), math.cos(theta)]])
+        rot_positions = np.dot(positions - center, R) + center
+        rot_directions = np.dot(directions, R)
+        return rot_positions, rot_directions
 
     def identifyGreen():
         ''' # given a list of coordinates that define a golf hole in OSM, find the green '''
@@ -244,10 +272,6 @@ class Hole:
         ''' # take the data dump for a given hole and categorize all the data by feature type for drawing
         '''
 
-
-
-
-
         # print('Categorizing ways for hole: ', datetime.now().time())
 
         for way in self.hole_OSM_data.ways:
@@ -274,30 +298,30 @@ class Hole:
                 # node_list = list(way.get_nodes(resolve_missing=True))
                 # print(node_list)
                 bunker = Bunker(way, self, config.COLORS['sand'])
-                sand_traps.append(bunker)
+                self.sand_traps.append(bunker)
 
             elif golf_type == "tee":
                 # node_list = list(way.get_nodes(resolve_missing=True))
                 # print(node_list)
                 tee = TeeBox(way, self, config.COLORS['tee'])
-                tee_boxes.append(tee)
+                self.tee_boxes.append(tee)
 
             elif golf_type == "water_hazard" or golf_type == "lateral_water_hazard":
                 # node_list = list(way.get_nodes(resolve_missing=True))
                 # print(node_list)
                 water = Water(way, self, config.COLORS['water'])
-                water_hazards.append(water)
+                self.water_hazards.append(water)
 
             elif golf_type == "fairway":
                 # node_list = list(way.get_nodes(resolve_missing=True))
                 # print(node_list)
                 fairway = Fairway(way, self, config.COLORS['fairway'])
-                fairways.append(fairway)
+                self.fairways.append(fairway)
                 # print("fairway found")
 
             elif golf_type == "woods":
                 woodland = Woodland(way, self, config.COLORS['woods'])
-                woods.append(woods)
+                self.woods.append(woods)
 
             else:
                 continue
@@ -314,7 +338,7 @@ class Hole:
                         way_id = int(relation_way.ref)
                         way = hole_OSM_data.get_way(way_id, resolve_missing=True)
                         fairway = Fairway(way, self, config.COLORS['fairway'])
-                        fairways.append(fairway)
+                        self.fairways.append(fairway)
                         # print("fairway found")
 
         # the only feature we care about that would show up as a node would be a tree
@@ -323,14 +347,274 @@ class Hole:
             if node.tags.get("natural", None) == "tree":
                 way = [node]
                 tree = Tree(way, self, config.COLORS['tree'])
-                trees.append(tree)
+                self.trees.append(tree)
 
         # add any ocean/sea polygons derived from coastline ways
-        water_hazards.extend(coastlineToPolygons(hole_OSM_data, hole_minlat, hole_minlon, hole_maxlat, hole_maxlon, x_dim, y_dim))
+        self.water_hazards.extend(self.coastlineToPolygons())
 
-        # give back a list of the numpy arrays for each feature type
+    def coastlineToPolygons():
+        hole_result = self.hole_OSM_data
+        hole_minlat, hole_minlon, hole_maxlat, hole_maxlon = self.SWNE_tuple()
+        x_dim, y_dim = self.xy_dim()
+        return hyf.coastlineToPolygons(hole_result, hole_minlat, hole_minlon, hole_maxlat, hole_maxlon, x_dim, y_dim)
 
-        return sand_traps, tee_boxes, fairways, water_hazards, woods, trees
+    def rotateHoleArray():
+        ''' # rotate an array (such as a sand trap) by the appropriate angle to show
+            # the hole running from bottom to top
+        '''
+        image = self.img
+        angle = self.angle
+        array = self.way_node_array
+
+        theta = np.radians(-angle)
+
+        (height, width) = image.shape[:2]
+
+        ox = width // 2
+        oy = height // 2
+
+        center = np.array([ox, oy])
+
+        return Rotate2D(array, center, theta)
+
+
+
+
+    def createHoleBoundingBox():
+        ''' # take a properly rotated hole from OSM and
+            create a bounding box around it
+        '''
+
+        # print('Creating hole bounding box: ', datetime.now().time())
+
+        rotated_hole_array = self.rotated_way_node_array
+        ypp = self.ypp
+
+        hole_node_list = rotated_hole_array.tolist()
+
+        org_bb_xmin = org_bb_ymin = 6000
+        org_bb_xmax = org_bb_ymax = -6000
+
+        for node in hole_node_list:
+            org_bb_xmin = min(org_bb_xmin,node[0])
+            org_bb_ymin = min(org_bb_ymin,node[1])
+            org_bb_xmax = max(org_bb_xmax,node[0])
+            org_bb_ymax = max(org_bb_ymax,node[1])
+
+        # add some padding in each direction to make sure we get all the features:
+
+        # 50 yards to the left and to the right
+        bb_xmin = org_bb_xmin - (50 / ypp)
+        bb_xmax = org_bb_xmax + (50 / ypp)
+
+        # 30 yards to the top (for bunkers or water that are past the green)
+        bb_ymin = org_bb_ymin - (30 / ypp)
+
+        # 10 yards to the bottom (we don't really care about features behind the tee box)
+        bb_ymax = org_bb_ymax + (10 / ypp)
+
+
+        # calculate the width of our hole bounding box, and if it's too wide, trim it down a bit
+        x_spread = (bb_xmax - bb_xmin) * ypp
+
+        if x_spread > 125:
+
+            bb_xmin += ((x_spread - 125) / 2) / ypp
+            bb_xmax -= ((x_spread - 125) / 2) / ypp
+
+            bb_xmin = min(bb_xmin, (org_bb_xmin - 15/ypp))
+            bb_xmax = max(bb_xmax, (org_bb_xmax + 15/ypp))
+
+            x_spread = (bb_xmax - bb_xmin) * ypp
+
+            # print("Hole bounding box constrained to: ", x_spread, " yards wide")
+
+
+        # print("Hole bounding box: ",bb_xmin, bb_ymin, bb_xmax, bb_ymax)
+
+        return bb_xmin, bb_ymin, bb_xmax, bb_ymax
+
+
+
+    def filterArrayList(tee_box=0, fairway=0, filter_yards=50, small_filter=1, med_filter=1, draw_all_fairways=False):
+        ''' # take a list of features and filter out anything
+            that is too far from the hole we are drawing right now
+        '''
+        rotated_hole_array = self.rotated_way_node_array
+        ypp = self.ypp
+        par = self.par
+
+        # print('Filtering features by hole: ', datetime.now().time())
+
+        # if we've decided not to filter anything, just return the original list
+        if filter_yards == None:
+            return feature_list
+
+        # take a properly rotated hole from OSM and create a bounding box around it
+
+        bb_xmin, bb_ymin, bb_xmax, bb_ymax = self.createHoleBoundingBox()
+
+
+        # get the origin point and center of the green for this hole
+
+        hole_node_list = rotated_hole_array.tolist()
+
+        green_center = hole_node_list[-1]
+        hole_origin = hole_node_list[0]
+
+
+        # get the hole midpoint as well
+
+        if len(hole_node_list) == 2:
+            midpoint = getMidpoint(green_center, hole_origin)
+        else:
+            midpoint = hole_node_list[1]
+
+
+        # define an empty result list
+        filtered_list = []
+
+        box_width = bb_xmax - bb_xmin
+
+
+        # since par 3s are pretty short, we want to handle filtering a little differently
+        if par == 3:
+            par4plus = 0
+        else:
+            par4plus = 1
+
+        # filtering out any tee boxes that are too close to the green
+        # this helps reduce drawing extra features and carry distances
+        tee_box_filter = tee_box * (90/ypp + par4plus * (140/ypp))
+
+        # optional parameters to control how features are filtered near the tee box
+        small = filter_yards * small_filter #0.5
+        med = filter_yards * med_filter #0.75
+        # lg =  box_width - (box_width / 1.25)
+
+
+        for array in feature_list:
+
+            centroid = array.mean(axis=0)
+
+            x = float(centroid[0])
+            y = float(centroid[1])
+
+            # filter to see whether the point is within 75 yards
+            # of the tee box (near tee) or within 150 yards (short range)
+
+            nearest_tee = ((bb_ymax - y)*ypp < 75)
+            short_range = ((bb_ymax - y)*ypp < 150)
+            # mid_range = ((bb_ymax - y)*ypp < 200)
+
+            if par == 3:
+                # for par 3s, don't filter anything more constrained than the initial box
+                # so, ignore whether the object is close to the tee box
+
+                nearest_tee = False
+                short_range = False
+                # mid_range = False
+
+
+            # first step - if the center of our object is outside the hole bounding box,
+            # let's filter it out.
+            # when draw_all_fairways is True, fairways skip the centroid y check so that
+            # shared fairways (e.g. North Berwick 1/18) that extend past the green aren't
+            # dropped before the extent check below gets a chance to evaluate them.
+
+            if x < bb_xmin or x > bb_xmax:
+                continue
+
+            if not (fairway and draw_all_fairways):
+                if y > bb_ymax or y < (bb_ymin + tee_box_filter):
+                    # print("Object outside bounding box filtered out")
+                    continue
+
+
+            # we can add another easy check for whether a fairway belongs to the
+            # current hole by seeing if it has any points that go behind the tee box or
+            # past the green - if it does, we'll filter it out.
+            # when draw_all_fairways is True, only filter if there is no y-range overlap
+            # at all, so shared fairways that extend beyond the green are still drawn.
+
+            if fairway == 1:
+
+                pointlist = array.tolist()
+                maxpoint = minpoint = pointlist[0]
+
+                for point in pointlist:
+                    if point[1] > maxpoint[1]:
+                        maxpoint = point
+                    if point[1] < minpoint[1]:
+                        minpoint = point
+
+                if draw_all_fairways:
+                    if maxpoint[1] < bb_ymin or minpoint[1] > bb_ymax:
+                        # print("Fairway filtered out - no y-range overlap with hole")
+                        continue
+                else:
+                    if maxpoint[1] > bb_ymax or minpoint[1] < bb_ymin:
+                        # print("Fairway filtered out - points outside of bounding box")
+                        continue
+
+
+            # now we're getting to trickier filtering
+            # we want to calculate how far away the object is from the "center line" of the hole
+
+            if y < midpoint[1]:
+                dist_to_way = distToLine(centroid,midpoint,green_center,ypp)
+            else:
+                dist_to_way = distToLine(centroid,midpoint,hole_origin,ypp)
+
+            # # print("Bounding box nearest tees: x from",(bb_xmin + (30/ypp)), "to",(bb_xmax - (30/ypp)),"y from", bb_ymin, "to", bb_ymax)
+            # # print("Bounding box for tee boxes nearest tees: x from",
+            # (bb_xmin + (30/ypp)), "to",(bb_xmax - (30/ypp)),"y from", (bb_ymin + (tee_box * 190 / ypp)), "to", bb_ymax)
+
+            # if constrained:
+
+            #     if x > bb_xmin and x < bb_xmax and y > (bb_ymin + (tee_box * 190 / ypp)) and y < bb_ymax:
+            #         filtered_list.append(array)
+            #     else:
+            #         print("Array filtered out:", centroid)
+
+            # else:
+
+
+            # now we are going to filter based on hole width - if something is too far
+            # to the left or right, we'll assume it's from a different hole and filter it out.
+            # (again, there is an option to filter more aggressively near the tee box)
+
+            if nearest_tee:
+                if dist_to_way < small:
+                    filtered_list.append(array)
+                # else:
+                    # print("Array filtered out:", centroid)
+
+            elif short_range:
+                if dist_to_way < med:
+                    filtered_list.append(array)
+                # else:
+                    # print("Array filtered out:", centroid)
+
+            else:
+                if dist_to_way < filter_yards:
+                    filtered_list.append(array)
+                # else:
+                    # print("Array filtered out:", centroid)
+
+            # elif mid_range:
+            #     if x > (bb_xmin + lg/2) and x < (bb_xmax - lg/2) and y > (bb_ymin + tee_box_filter) and y < bb_ymax:
+            #         filtered_list.append(array)
+            #     else:
+            #         print("Array filtered out:", centroid)
+
+            # else:
+            #     if x > bb_xmin and x < bb_xmax and y > (bb_ymin + tee_box_filter) and y < bb_ymax:
+            #         filtered_list.append(array)
+            #     else:
+            #         print("Array filtered out:", centroid)
+
+        return filtered_list
 
 
 
@@ -345,11 +629,27 @@ class Feature:
 
         # Automatically translate geographic coords to pixel coords on init
         self.nodes = utils.translateNodestoNP(self.way.nodes, self.hole.SWNE_tuple(), self.hole.xy_dim())
+        self.rotated_nodes = rotateArray()
 
-    def apply_rotation(self, angle, center_point):
-        """Rotates the feature's numpy array."""
+
+    def rotateArray():
+        ''' # rotate an array (such as a sand trap) by the appropriate angle to show
+            # the hole running from bottom to top
+        '''
+        image = self.hole.img
+        angle = self.hole.angle
+        array = self.nodes
+
         theta = np.radians(-angle)
-        self.rotated_nodes = rotate_2d(self.nodes, center_point, theta)
+
+        (height, width) = image.shape[:2]
+
+        ox = width // 2
+        oy = height // 2
+
+        center = np.array([ox, oy])
+
+        return Rotate2D(array, center, theta)
 
     def adjust_to_crop(self, xmin, ymin):
         """Shifts the rotated coordinates to fit within the final cropped image boundary."""
@@ -388,3 +688,5 @@ class Tree(Feature):
         cv2.circle(image, (x, y), 50, self.color, thickness=6)
         # ... [Insert original tree cross drawing math here] ...
 
+class Coastline(Water):
+    pass
